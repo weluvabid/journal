@@ -47,7 +47,7 @@ test('each project has exactly one canonical journal entry and related articles 
     associated.set(entry.data.project, group);
   }
 
-  assert.equal(associated.size, 22);
+  assert.equal(associated.size, 23);
 
   for (const [id, group] of associated) {
     const canonical = group.filter(({ data }) => data.kind === 'project');
@@ -179,10 +179,12 @@ test('canonical project pages list their published related writings', async () =
   assert.match(page, /relatedEntry\.data\.summary/);
 });
 
-test('Canvas article relates to both canonical projects and projects occupy positions three and four', async () => {
+test('Canvas article relates to both canonical projects and project ordering remains stable', async () => {
   const article = await read(
     'src/content/journal/beyond-the-comfort-zone-pushing-canvas-beyond-games-and-drawing.mdx',
   );
+  const docuflow = await read('src/content/journal/docuflow-large-document-rendering.mdx');
+  const vehicle = await read('src/content/journal/building-vehicle-signal-workbench.mdx');
   const chronos = await read('src/content/journal/100k-timers-pushing-canvas-beyond-the-dom.mdx');
   const pixelflow = await read(
     'src/content/journal/beyond-timers-pixelflow-canvas-image-rendering.mdx',
@@ -190,10 +192,12 @@ test('Canvas article relates to both canonical projects and projects occupy posi
   const atlas = await read('src/content/journal/frontend-atlas-progress-without-accounts.mdx');
 
   assert.match(article, /^relatedProjects:\n {2}- chronos\n {2}- pixelflow$/mu);
+  assert.match(docuflow, /^ {2}order: 1$/mu);
+  assert.match(vehicle, /^ {2}order: 2$/mu);
   assert.match(chronos, /^title: 'Chronos'$/mu);
   assert.match(pixelflow, /^title: 'Pixelflow'$/mu);
-  assert.match(chronos, /^ {2}order: 5$/mu);
-  assert.match(pixelflow, /^ {2}order: 2$/mu);
-  assert.match(atlas, /^ {2}order: 16$/mu);
+  assert.match(chronos, /^ {2}order: 6$/mu);
+  assert.match(pixelflow, /^ {2}order: 3$/mu);
+  assert.match(atlas, /^ {2}order: 17$/mu);
   assert.match(atlas, /^ {2}demo: https:\/\/weluvabid\.github\.io\/frontend-atlas\/$/mu);
 });

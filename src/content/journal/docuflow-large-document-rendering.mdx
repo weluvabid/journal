@@ -1,0 +1,113 @@
+---
+id: docuflow-large-document-rendering
+title: 'DocuFlow: Rendering and Navigating Very Large PDF Documents'
+type: deep-dive
+category: frontend-engineering
+summary: A browser PDF viewer built around segmented scrolling, bounded rendering, cancellation, memory accounting and repeatable cross-browser performance tests.
+date: '2026-12-01'
+project: docuflow
+tags:
+  - pdf-rendering
+  - browser-performance
+  - virtualization
+  - canvas
+  - pdfjs
+  - web-workers
+  - benchmarking
+  - project
+searchTerms:
+  - DocuFlow
+  - large PDF viewer
+  - segmented scrolling
+  - PDF.js rendering
+  - virtualized PDF pages
+  - render scheduler
+  - canvas memory
+  - large document rendering
+draft: false
+kind: project
+projectDetails:
+  status: released
+  stack:
+    - TypeScript
+    - PDF.js
+    - Canvas 2D
+    - Web Workers
+    - Playwright
+  github: https://github.com/weluvabid/docuflow
+  demo: https://weluvabid.github.io/docuflow/
+  name: DocuFlow
+  summary: >-
+    Browser PDF viewer for very large documents, using segmented logical scrolling,
+    bounded page rendering, cancellation and resource accounting.
+  order: 1
+  resources:
+    - label: Live PDF viewer
+      url: https://weluvabid.github.io/docuflow/
+    - label: Source repository
+      url: https://github.com/weluvabid/docuflow
+    - label: Performance testing and benchmark results
+      url: https://github.com/weluvabid/docuflow#performance-testing
+---
+
+A PDF viewer can render a page quickly and still become unusable on a large document. Keeping every page in the DOM or giving the browser one enormous scroll range creates different limits: rendered pages consume memory, while the browser's physical scroll height eventually stops representing the full document reliably.
+
+DocuFlow treats those as separate problems. It keeps a bounded physical window for rendering and scrolling, while maintaining a logical position across the complete document. PDF.js handles document interpretation and page rendering; Canvas displays each page, with a separate selectable text layer aligned to the same viewport.
+
+## Keep the physical scroll range bounded
+
+The viewer does not create a physical scroll container proportional to the entire document. Its moving page window is capped at 800 pages and shifts in segments of up to 400 pages as the reader approaches a boundary. The logical document position remains independent of that window, so direct page navigation and the logical scrollbar can address pages outside the currently mounted range.
+
+Moving the window requires more than replacing a slice of pages. DocuFlow rebases the logical offset and adjusts the physical scroll position together, keeping the visible content in place. Pages that have not been measured use estimated heights; measurements refine those positions as rendering progresses. The logical scrollbar is calculated from document height and pixel offset rather than treating page number as a uniform progress measure. This matters when pages have different dimensions and spacing.
+
+## Schedule only useful rendering work
+
+Page rendering runs through a priority-based scheduler with a maximum of three active tasks. Visible pages take priority, followed by nearby pages in the direction of travel. As the viewport changes, queued work is reprioritized and work that is no longer useful can be cancelled. This keeps fast scrolling from leaving a large queue of pages that the reader has already passed.
+
+Cancellation reaches both parts of the page output: the PDF.js canvas task and the independently rendered text layer. Each task is tracked, and generation identifiers prevent obsolete work from becoming the current page output. A replacement render for the same page waits for the previous active task to settle. When a render is cancelled or released, its canvas backing store is cleared as part of cleanup.
+
+## Keep the canvas and text layer in step
+
+Canvas rendering and selectable text are separate stages. Both use the page viewport, and the text layer's `--total-scale-factor` is synchronized with the viewport scale so selectable text stays aligned with the rasterized page. The canvas remains hidden until rendering succeeds. The first-page-painted mark is recorded only after both the canvas and text layer have completed.
+
+The document lifecycle uses sequence identifiers as well. Starting a newer load invalidates older asynchronous work. The previous PDF.js loading task is destroyed, and its pending destruction is awaited before the replacement load proceeds. Password callbacks belong to the active load; closing or unmounting the viewer invalidates outstanding work and releases the loading task. That prevents a late result from an earlier document from taking ownership of the viewer state.
+
+## Account for the resources being retained
+
+The virtualized window bounds the number of rendered pages, while the scheduler bounds concurrent rendering. DocuFlow also tracks the canvas backing-store allocation for each page using its pixel dimensions multiplied by four bytes. Rendered-page, active-render and queued-render counts are exposed alongside the memory estimate. Releasing a page removes its allocation from the accounting and clears its backing store.
+
+The viewer controls the resources it owns directly: rendered canvases, active render tasks and queued work. It does not retain a rendered copy of every page in the document.
+
+## Measure the rendering path
+
+The performance HUD exposes page acquisition, render setup, PDF.js render time, scheduler wait, render execution, total render-request time, canvas memory and active/queued work. P95 values use a rolling window of up to 200 samples. Document-open, document-ready and first-page-painted marks are recorded separately. The browser benchmark also records `requestAnimationFrame` callback cadence, frame-interval P50/P95 and long tasks.
+
+The deterministic fixture generator rotates through text, vector, table, image and mixed-content pages. It records each fixture's byte size, SHA-256 digest, page count and content composition. The Playwright workload waits for first-page paint and then performs ten seconds of forward-and-back scrolling. Five runs per fixture are used for the current Chromium comparison, with the median reported below.
+
+| Fixture     | rAF callbacks/s | Frame interval P95 | First page paint | PDF.js render P95 | Canvas memory |
+| ----------- | --------------: | -----------------: | ---------------: | ----------------: | ------------: |
+| 1,000 pages |           84.05 |            26.1 ms |         318.8 ms |           25.5 ms |       18.1 MB |
+| 2,000 pages |           84.14 |            26.1 ms |         322.7 ms |           25.5 ms |       18.1 MB |
+| 5,000 pages |           85.02 |            26.1 ms |         336.2 ms |           19.9 ms |       22.7 MB |
+
+The same device-scale-factor baseline was also recorded across Chromium, Firefox and WebKit:
+
+| Browser  | rAF callbacks/s | Frame interval P95 | First page paint | Canvas memory | PDF.js render P95 |
+| -------- | --------------: | -----------------: | ---------------: | ------------: | ----------------: |
+| Chromium |           74.82 |            25.8 ms |           345 ms |       36.3 MB |           28.8 ms |
+| Firefox  |          119.73 |            9.04 ms |           352 ms |       31.7 MB |           32.0 ms |
+| WebKit   |           59.81 |            26.0 ms |           202 ms |       36.3 MB |           32.0 ms |
+
+## Test beyond the benchmark fixtures
+
+The large-document tests use externally generated PDFs in addition to the repeatable fixtures. A 500 MB document with 10,000 pages was displayed and navigated. A 1.05 GB document with 20,000 pages was also displayed and navigated through multiple physical scroll windows, in both directions.
+
+The lifecycle tests cover document replacement, rapid scroll cancellation, password-protected PDFs, rendering correctness, accessibility and memory stability. In the recorded replacement test, six cycles with 160-page documents reached 18.1 MB peak canvas memory and four peak rendered pages. After 23 rapid bidirectional scroll jumps, the viewer had eight rendered pages/canvases, with zero active renders and zero queued renders at the final measurement.
+
+The result is a viewer whose physical rendering window, active work and canvas allocations remain bounded while its logical navigation spans the full document. The central design decision is to separate the document's logical size from the browser resources needed to display the current viewport.
+
+## Explore
+
+- [Live PDF viewer](https://weluvabid.github.io/docuflow/)
+- [Source repository](https://github.com/weluvabid/docuflow)
+- [Performance testing](https://github.com/weluvabid/docuflow#performance-testing)
