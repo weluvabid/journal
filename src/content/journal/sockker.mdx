@@ -1,0 +1,86 @@
+---
+id: sockker
+title: 'Sockker: Ordered Event Processing and Recovery for Real-Time Applications'
+type: deep-dive
+category: systems-engineering
+summary: A composable TypeScript event-recovery library with bounded sequencing, gap detection, replay coordination, compare-and-set checkpoints and an optional WebSocket transport.
+date: 2026-12-12
+project: sockker
+tags:
+  - typescript
+  - websockets
+  - event-processing
+  - recovery
+  - indexeddb
+  - backpressure
+  - project
+searchTerms:
+  - ordered event processing
+  - WebSocket event recovery
+  - sequence buffer
+  - gap detection
+  - replay coordination
+  - durable checkpoints
+  - compare and set
+  - bounded message queues
+  - at least once delivery
+draft: false
+kind: project
+projectDetails:
+  status: released
+  stack:
+    - TypeScript
+    - WebSocket
+    - IndexedDB
+    - Vitest
+    - Playwright
+  github: https://github.com/weluvabid/sockker
+  demo: https://weluvabid.github.io/sockker/
+  name: Sockker
+  summary: >-
+    Composable real-time event recovery with bounded ordering, replay coordination, durable checkpoints and an optional WebSocket client.
+  order: 27
+  resources:
+    - label: Source repository and usage examples
+      url: https://github.com/weluvabid/sockker
+    - label: Interactive recovery lab
+      url: https://weluvabid.github.io/sockker/
+    - label: Architecture and component boundaries
+      url: https://github.com/weluvabid/sockker/blob/main/docs/architecture.md
+    - label: Benchmark workloads and methodology
+      url: https://github.com/weluvabid/sockker/blob/main/bench/README.md
+---
+
+A WebSocket reconnect restores a connection; it does not establish that an application has processed every event that was sent before the interruption. Real-time consumers still need to handle duplicates, out-of-order delivery, missing ranges, replay, and the point at which progress is safe to persist.
+
+Sockker addresses that event-continuity problem with composable sequencing and recovery components. It deliberately keeps transport, ordering, replay and checkpoint persistence separate, so an application can use the recovery core with its own event envelope and processing transaction.
+
+## Accept events without advancing progress prematurely
+
+`SequenceBuffer` is a bounded buffer for sequenced events. It detects duplicates, identifies gaps and exposes only the next contiguous event for processing. Accepting an event is not the same as committing it: the application peeks the next event, applies its payload, and explicitly commits the sequence only after processing succeeds.
+
+This separates receipt from application progress. If processing fails, the sequence cursor does not move past the failed event. The buffer also has a configured capacity, so a producer that outruns the consumer cannot grow memory without bound.
+
+## Recover gaps through an explicit replay contract
+
+`RecoveryCoordinator` requests missing sequence ranges from an application-provided replay function. It validates returned ranges, supports partial recovery, retries and cancellation, and rejects responses that claim incomplete progress without making forward progress.
+
+Replay fills the sequence buffer; it does not execute application side effects or commit events on the application's behalf. The consumer remains responsible for processing each contiguous event and advancing its cursor. This keeps recovery deterministic and avoids coupling a transport library to application-specific transactions.
+
+## Persist checkpoints with compare-and-set semantics
+
+`CheckpointManager` serializes cursor advancement over a storage contract. The in-memory store supports deterministic tests and ephemeral use; the IndexedDB store persists the committed cursor across browser sessions and uses transactions for compare-and-set updates.
+
+The intended order is application processing, durable checkpoint commit, then in-memory sequence commit. If the process stops after the durable checkpoint advances but before the in-memory buffer commits, a restarted consumer can initialize from the durable cursor. If the application side effect and checkpoint are not part of the same transaction, the application must still make that side effect idempotent. Sockker does not claim exactly-once execution for arbitrary external effects.
+
+## Keep WebSocket transport optional
+
+`WebSocketClient` supplies connection lifecycle management, heartbeat, subscriptions, reconnect policy and bounded inbound and outbound queues. It awaits asynchronous consumers sequentially and includes the active consumer in the inbound queue capacity. Applications can observe queue changes and must keep consumer work bounded to preserve backpressure.
+
+The sequencing, recovery and checkpoint components can be used independently of this client. The transport can be replaced by another adapter while retaining the same event-continuity model. In Node.js, a compatible WebSocket implementation can be injected; the browser uses the native WebSocket API by default.
+
+## Failure behaviour is part of the contract
+
+The browser integration suite exercises native WebSocket and IndexedDB behaviour across Chromium, Firefox and WebKit. Recovery scenarios cover missing ranges, out-of-order events, checkpoint persistence failures and interruptions around durable checkpoint advancement. The library exposes overflow and processing failures rather than silently discarding progress.
+
+Sockker is not a full real-time application framework and does not replace an application protocol. It provides the pieces that are easy to get subtly wrong—bounded ordering, replay and durable cursor progression—while leaving event semantics and application transactions with the consumer.

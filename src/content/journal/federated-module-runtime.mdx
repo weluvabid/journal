@@ -1,0 +1,82 @@
+---
+id: federated-module-runtime
+title: 'Federated Module Runtime: Making Frontend Integration Policy Explicit'
+type: deep-dive
+category: systems-engineering
+summary: A coordination runtime for independently developed frontend modules, with versioned dependency resolution, capability providers, separate loaders and adapters, and generation-safe lifecycle replacement.
+date: 2026-12-10
+project: federated-module-runtime
+tags:
+  - typescript
+  - frontend-architecture
+  - module-federation
+  - dependency-resolution
+  - lifecycle-management
+  - project
+searchTerms:
+  - federated modules
+  - frontend module runtime
+  - module manifests
+  - semantic version resolution
+  - capability providers
+  - atomic module replacement
+  - framework adapters
+  - module lifecycle
+  - generation ownership
+draft: false
+kind: project
+projectDetails:
+  status: experimental
+  stack:
+    - TypeScript
+    - React
+    - Vue
+    - Svelte
+    - Ember
+    - Webpack Module Federation
+    - Vitest
+  github: https://github.com/weluvabid/federated-module-runtime
+  name: Federated Module Runtime
+  summary: >-
+    Host-controlled coordination runtime for independently developed frontend modules, separating manifest resolution, artifact loading, framework integration and lifecycle ownership.
+  order: 25
+  resources:
+    - label: Source repository and design overview
+      url: https://github.com/weluvabid/federated-module-runtime
+    - label: Runtime architecture and lifecycle model
+      url: https://github.com/weluvabid/federated-module-runtime/blob/main/docs/architecture.md
+---
+
+Federated frontend modules are often developed and released independently, but integration decisions tend to be repeated by every host application and team. One module may assume a particular loading mechanism, another may embed framework lifecycle behaviour, and the host ends up coordinating versions, dependencies, capabilities and replacement through application-specific glue.
+
+Federated Module Runtime (FMR) makes those decisions explicit. The host owns the module registry, resolution policy, loader and adapter registrations, and mount targets. FMR applies that policy through a single runtime contract. Module teams retain ownership of their modules; the platform owns how those modules are selected, acquired, integrated and retired.
+
+## Resolve a graph before executing it
+
+A module manifest is static, JSON-compatible metadata. It describes module identity, release version, artifact integrity, loader and adapter selection, dependencies, and required or provided capabilities. Keeping manifests declarative means the runtime can inspect and resolve the integration graph before executing module code.
+
+`ModuleRegistry` validates, copies and freezes registered manifests. A resolution run operates against an immutable registry snapshot and a versioned policy revision, so registrations made later cannot silently change an already-produced plan.
+
+The planner selects compatible semantic versions across the dependency graph, chooses capability providers, orders dependencies before dependents and detects cycles. Optional dependencies can be omitted when no compatible provider exists. Provider selections and omissions are recorded as decisions in the immutable `ResolvedPlan`, rather than being hidden in runtime side effects.
+
+## Keep artifact acquisition separate from framework lifecycle
+
+A loader answers where a module artifact comes from. An adapter answers how its namespace becomes an instance that participates in the host runtime. These are separate extension points because delivery and framework integration change for different reasons.
+
+The current loader integrations cover native ECMAScript modules and Webpack 5 Module Federation. Framework adapters cover browser DOM modules, React, Vue, Svelte and Ember. The core coordinates these contracts without importing a specific delivery system or framework implementation.
+
+A module exports `createFMRModule(context)`. The adapter creates the framework-facing instance, while FMR coordinates initialization, preparation, mounting, updates, release and disposal. Each generation receives its own instance identity, cancellation signal and resource scope.
+
+## Replace generations without exposing a half-mounted state
+
+Replacement is staged rather than performed as an in-place mutation. The current generation remains mounted while the next generation is loaded, instantiated, initialized and prepared. An adapter that supports atomic replacement then performs the mount handoff and returns the exact retired mount for cleanup.
+
+If preparation or commit fails, the previously published mount remains in place. Once a handoff succeeds, the runtime makes the new generation current and disposes the retired generation. Providers with active dependents remain pinned until those dependents release them, preventing a module from disappearing while another generation still relies on its capability.
+
+Lifecycle operations are serialized per module ID, while independent modules can progress concurrently subject to dependency ordering and provider ownership. Disposal aborts in-flight generation work before entering the serialized cleanup path. Resource scopes release registered callbacks in reverse order, attempt every cleanup and preserve failures in a disposal report.
+
+## Make runtime decisions inspectable
+
+Resolution decisions and lifecycle events have stable sequence identities and are exposed through diagnostics. This makes version selection, capability binding, activation and replacement observable to the host instead of leaving the integration process as opaque loader behaviour.
+
+The result is not another bundler or a replacement for a delivery platform. FMR is the coordination layer above artifact acquisition: it defines how independently built modules are resolved and participate in one application, while loaders and framework adapters remain replaceable at their boundaries.

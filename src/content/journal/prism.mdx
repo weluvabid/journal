@@ -1,0 +1,67 @@
+---
+id: prism
+title: 'Prism: Rendering Terminal Output as Themed PNG Images'
+type: deep-dive
+category: systems-engineering
+summary: A Rust CLI that converts terminal text into polished PNGs, with Unicode-aware wrapping, terminal-control cleanup, bounded input, built-in palettes and user-defined TOML themes.
+date: 2026-10-29
+project: prism
+tags:
+  - rust
+  - cli
+  - image-rendering
+  - unicode
+  - terminal
+  - project
+searchTerms:
+  - terminal to PNG
+  - Rust terminal renderer
+  - Unicode display width
+  - terminal escape sequences
+  - TOML themes
+  - command line image generation
+  - bounded input
+draft: false
+kind: project
+projectDetails:
+  status: experimental
+  stack:
+    - Rust
+    - Cargo
+    - TOML
+    - PNG
+  github: https://github.com/weluvabid/prism
+  name: Prism
+  summary: >-
+    Rust command-line renderer that turns terminal output into themed PNG images from stdin, files or the clipboard, with configurable layouts and TOML themes.
+  order: 29
+  resources:
+    - label: Source repository and usage guide
+      url: https://github.com/weluvabid/prism
+---
+
+Terminal output is useful because it is immediate and easy to share as text, but raw output is not always the best format for a report, issue, post or visual explanation. Prism takes text supplied by the user and renders it into a PNG with a terminal-inspired window, typography, spacing and theme.
+
+The tool is intentionally a renderer, not a terminal emulator. It does not execute commands or capture a shell session. Input comes from standard input, a file or the clipboard when explicitly requested.
+
+## Normalize terminal text before drawing
+
+Terminal output can contain styling and control sequences that should not appear as literal characters in an image. Prism removes supported terminal styling, handles carriage-return progress output and backspaces, expands tabs and preserves meaningful text and indentation.
+
+Line layout needs more than counting UTF-8 bytes or Unicode scalar values. Display width can differ from character count, and a grapheme cluster should not be split during wrapping. Prism uses Unicode display-cell width for layout and keeps grapheme clusters together. Invalid UTF-8 input is replaced with the Unicode replacement character.
+
+Input size is bounded, with a configurable maximum from 1 byte to 64 MiB. Rendering dimensions and typography settings are also constrained, preventing an unexpectedly large input or configuration value from requesting unbounded output dimensions.
+
+## Keep theme configuration composable
+
+Seven built-in themes provide a starting point: Monochrome, GitHub Dark, GitHub Light, Catppuccin Mocha, Nord, Dracula and Rose Pine. A user theme can extend a built-in theme and override selected colours in a TOML configuration file.
+
+Configuration precedence is explicit: command-line options override the user configuration, which overrides built-in defaults. The CLI can initialize and display its configuration, list available themes, and accept direct overrides for background, foreground, accent, width, font size, padding, corner radius, terminal chrome and wrapping behaviour.
+
+## Fit into existing command-line workflows
+
+Prism reads from stdin by default, can read a file, and supports explicit clipboard input. That makes it usable in a shell pipeline, for example by piping test output into the renderer. It writes a PNG to the requested output path, defaulting to `prism.png`.
+
+The implementation is a Rust workspace with unsafe code forbidden at the workspace lint level. The repository check script runs formatting, Clippy and tests, and CI runs the Rust checks on Linux, macOS and Windows.
+
+Prism keeps the problem narrow: turn already-produced terminal text into a consistent, shareable image while handling Unicode layout, control characters, configuration and input bounds deliberately.

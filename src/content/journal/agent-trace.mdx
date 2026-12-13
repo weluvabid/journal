@@ -1,0 +1,80 @@
+---
+id: agent-trace
+title: 'AgentTrace: A Durable Workbench for Inspecting and Evaluating Agent Runs'
+type: deep-dive
+category: systems-engineering
+summary: A browser-based agent execution workbench combining isolated worker runtimes, incremental IndexedDB traces, idempotent requests, crash recovery, versioned evaluations and structural run comparison.
+date: 2026-12-04
+project: agent-trace
+tags:
+  - typescript
+  - agents
+  - web-workers
+  - indexeddb
+  - observability
+  - deterministic-testing
+  - project
+searchTerms:
+  - agent execution traces
+  - agent evaluation
+  - deterministic simulation
+  - Groq agent runtime
+  - IndexedDB trace persistence
+  - worker recovery
+  - idempotent execution requests
+  - trace comparison
+  - evaluation regression
+draft: false
+kind: project
+projectDetails:
+  status: experimental
+  stack:
+    - TypeScript
+    - Next.js
+    - React
+    - Web Workers
+    - IndexedDB
+    - Zustand
+    - Groq
+    - Playwright
+  github: https://github.com/weluvabid/agent-trace
+  name: AgentTrace
+  summary: >-
+    Browser workbench for reproducible agent simulation, Groq-backed execution, durable trace inspection, versioned evaluations and structural comparison of agent behaviour.
+  order: 26
+  resources:
+    - label: Source repository and runtime overview
+      url: https://github.com/weluvabid/agent-trace
+    - label: Execution, persistence and recovery architecture
+      url: https://github.com/weluvabid/agent-trace/blob/main/docs/architecture.md
+---
+
+Agent behaviour is difficult to debug when the only durable output is the final response. The decisions that led to it—tool selection, retries, approval requests, intermediate results and failures—are the evidence needed to understand a run or compare two versions.
+
+AgentTrace is a browser-based workbench for executing agents, inspecting their traces, evaluating expected behaviour and comparing versions. It has two execution modes: a seeded local simulation for reproducible scenarios and a Groq-backed runtime for model-selected tool use. Both run through a dedicated Web Worker and share the same fixture-backed tool registry.
+
+## Separate execution from the interface
+
+The React application owns workspace interaction and ephemeral view state. A dedicated worker owns simulation and agent execution, keeping tool orchestration and provider work away from the rendering thread. Domain contracts define execution state transitions, trace events and approval invariants; the application coordinates workflows through runtime and repository boundaries.
+
+The local simulator uses a seeded pseudo-random generator and rule-based policy. The same seed, configuration and execution index reproduce the same logical event sequence. Timestamps and generated execution identifiers are observational metadata, so they can differ between runs without changing the simulated decisions.
+
+The Groq runtime uses the model to select tools and produce a final response. Read-only and computational tools execute against the shared local fixtures. A consequential action requires an explicit human approval handoff: the worker pauses, the pending approval is persisted, and approval resumes the same conversation. Rejection records the decision and completes the run without performing the requested action. Cancellation remains a separate lifecycle path.
+
+## Persist the trace as execution happens
+
+Execution records and trace events are stored incrementally in IndexedDB rather than being written only after a run completes. The event store validates append-only history and legal state transitions inside strict-durability transactions. The trace engine reconstructs the recorded sequence and reports integrity problems for inspection.
+
+A durable request ledger associates each start request with its execution. Replaying an already-claimed request returns its recorded execution association instead of starting duplicate work. This is important at the boundary where a UI request may be retried after a tab or worker interruption.
+
+Worker ownership uses the Web Locks API where available, with timestamp leases as a fallback. Running records carry ownership and heartbeat information. If a worker exits unexpectedly, recovery rechecks expired ownership under the execution lock, marks the interrupted run failed, appends a `WORKER_INTERRUPTED` event and updates the associated request ledger. The previously committed trace remains available for diagnosis.
+
+The workspace is local to the current browser profile. Clearing site data removes that workspace; the architecture does not imply remote synchronization or server-side trace retention.
+
+## Evaluate behaviour as versioned evidence
+
+Evaluation suites are versioned collections of deterministic assertions over executions and traces. Assertions can require or forbid tools and events, inspect output content and enforce duration thresholds. Results retain the suite version and execution identity, so changing an evaluation does not rewrite the history of earlier results.
+
+The comparison layer examines traces structurally and analyses regression signals across evaluation results. Agent version identity, evaluation suite version and execution configuration hashes provide the context for relating runs. Population statistics include completion and failure rates, mean, median and P95 duration, with Wilson confidence intervals for rates.
+
+The result is a workbench where an agent run is more than a transcript. It is a durable sequence of typed events that can be reconstructed, evaluated and compared, with deterministic simulation providing a controlled baseline alongside model-backed execution.

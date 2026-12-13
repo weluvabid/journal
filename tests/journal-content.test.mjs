@@ -6,7 +6,7 @@ const journalRoot = new URL('../src/content/journal/', import.meta.url);
 test('Journal contains MDX entries with stable kebab-case filenames', async () => {
   const files = (await readdir(journalRoot)).filter((file) => file.endsWith('.mdx'));
 
-  assert.equal(files.length, 42);
+  assert.equal(files.length, 47);
 
   for (const file of files) {
     assert.match(file.slice(0, -4), /^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
@@ -25,7 +25,7 @@ test('all canonical projects live in Journal frontmatter; no duplicate project c
     }
   }
 
-  assert.equal(canonical.length, 24);
+  assert.equal(canonical.length, 29);
 
   for (const frontmatter of canonical) {
     assert.match(frontmatter, /^project: [a-z0-9-]+$/mu);

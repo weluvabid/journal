@@ -21,7 +21,7 @@ test('every canonical project has explicit card identity and summary', async () 
     projects.push(name);
   }
 
-  assert.equal(projects.length, 24);
+  assert.equal(projects.length, 29);
 });
 
 test('project cards use project metadata rather than editorial article titles', async () => {

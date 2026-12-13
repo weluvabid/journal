@@ -1,0 +1,85 @@
+---
+id: rustmind
+title: 'RustMind: Building a Transformer from Tensor Operations to WebGPU'
+type: deep-dive
+category: systems-engineering
+summary: A from-scratch TypeScript decoder-only Transformer with byte-level tokenization, reverse-mode autograd, CPU reference execution, device-resident WebGPU training, KV-cached inference and versioned checkpoints.
+date: 2026-11-29
+project: rustmind
+tags:
+  - typescript
+  - machine-learning
+  - transformers
+  - automatic-differentiation
+  - webgpu
+  - wgsl
+  - project
+searchTerms:
+  - decoder-only Transformer
+  - byte-level tokenizer
+  - tensor engine
+  - reverse-mode autograd
+  - WebGPU training
+  - WGSL compute kernels
+  - AdamW
+  - key value cache
+  - browser machine learning
+  - IndexedDB checkpoints
+draft: false
+kind: project
+projectDetails:
+  status: experimental
+  stack:
+    - TypeScript
+    - WebGPU
+    - WGSL
+    - IndexedDB
+    - Web Workers
+    - Vitest
+  github: https://github.com/weluvabid/rustmind
+  name: RustMind
+  summary: >-
+    From-scratch decoder-only Transformer implementation spanning tokenization, tensor operations, autograd, CPU and WebGPU training, autoregressive inference and browser checkpoint persistence.
+  order: 28
+  resources:
+    - label: Source repository and implementation overview
+      url: https://github.com/weluvabid/rustmind
+    - label: CPU and WebGPU benchmark methodology
+      url: https://github.com/weluvabid/rustmind/blob/main/docs/benchmarks.md
+    - label: Corpus format, provenance and split policy
+      url: https://github.com/weluvabid/rustmind/blob/main/corpus/README.md
+---
+
+RustMind is an implementation exercise in making the complete Transformer training and inference path explicit. Rather than delegating the model to a machine-learning framework, it builds byte-level tokenization, tensor operations, reverse-mode automatic differentiation, the decoder-only Transformer, optimization, inference and checkpoint persistence as connected parts of one system.
+
+The browser runtime executes locally. A dedicated worker owns the model, training loop, WebGPU device and checkpoint store, leaving the main thread available for interaction.
+
+## Build the reference path first
+
+The data pipeline validates JSONL corpus records, retains source provenance, enforces source separation across training, validation and test splits, and creates deterministic token windows. The tokenizer operates on UTF-8 bytes with explicit BOS, EOS, PAD and UNK token IDs.
+
+The tensor engine uses contiguous `Float32` storage and implements broadcasting, matrix multiplication, batched matrix multiplication, reshape, permutation, embedding lookup and reductions. Dynamic computation graphs support reverse-mode differentiation and gradient accumulation across model parameters.
+
+The default model is a pre-LayerNorm decoder-only Transformer with 260 byte-level tokens, 128-dimensional embeddings, four blocks, four attention heads, a 512-dimensional feed-forward layer and a 256-token context. It uses GELU and tied token embeddings, with 859,392 parameters. CPU execution provides the reference path for numerical and behavioural checks.
+
+## Move compute to WebGPU without moving ownership to the UI thread
+
+The WebGPU backend implements WGSL kernels for tiled and batched matrix multiplication, softmax, GELU and LayerNorm. Tensor storage and command submission have explicit backend ownership and buffer lifecycle. Reverse-mode autograd and AdamW updates run on the GPU, with parameters, gradients and optimizer moments remaining device-resident between training steps.
+
+The training path reads back scalar loss and gradient-norm metrics rather than copying model state to the CPU on every step. Global gradient norm reduction and clipping are performed on the device. The worker owns device creation, execution and cleanup; the UI communicates through the worker protocol.
+
+## Treat inference as a separate execution path
+
+Autoregressive inference supports CPU and WebGPU execution, temperature and top-k sampling, and incremental per-layer key/value caches. The cache avoids recomputing the full prompt context for each generated token.
+
+In the recorded Chrome 160 / Mac Studio M4 Max benchmark, GPU-resident KV-cached generation produced 16 tokens from a 256-token prompt in 26.3 ms, compared with 2,151.1 ms for full-context reference generation. All seven recorded inference profiles produced exact reference/cached token matches.
+
+The training benchmark measured a large-model step at 242.7 ms on WebGPU versus 731.9 ms on CPU for the same workload. These are measurements from the documented browser and hardware configuration, not general claims about all GPUs or model sizes.
+
+## Persist enough state to resume
+
+A versioned binary checkpoint stores model parameters, optimizer state, training step, random-generator state and model/trainer configuration. The browser IndexedDB store supports local persistence, restoration and portable checkpoint export. Preserving optimizer and random-generator state matters: restoring only weights would not reproduce the same subsequent training trajectory.
+
+The validation surface includes CPU numerical tests, WebGPU kernel comparisons, forward/backward checks, multi-step training, checkpoint restoration and buffer-lifecycle checks. The corpus audit verifies globally unique record IDs, source separation and duplicate normalized documents between training and validation.
+
+RustMind is still bounded by its corpus. The current snapshot contains 61 training documents, 20 validation documents and 34 held-out evaluation questions. That limits topic breadth and consistency; the project keeps corpus provenance and held-out evaluation explicit rather than treating a falling training loss as sufficient evidence of model quality.
