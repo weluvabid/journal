@@ -20,6 +20,13 @@
   }
 
   let { project, href, number = project.order, class: className = '' }: Props = $props();
+
+  const statusLabel =
+    project.status === 'in-development'
+      ? 'In Development'
+      : project.status === 'engineering'
+        ? 'Engineering'
+        : 'Released';
 </script>
 
 <ContentCard {href} label={`View project ${project.name}`} class={className}>
@@ -28,7 +35,7 @@
       <span class="text-xs tabular-nums text-muted-foreground"
         >{String(number).padStart(2, '0')}</span
       >
-      <Badge.Badge variant="outline" class="capitalize">{project.status}</Badge.Badge>
+      <Badge.Badge variant="outline">{statusLabel}</Badge.Badge>
     </div>
     <div class="min-w-0">
       <h2 class="font-medium tracking-tight">{project.name}</h2>

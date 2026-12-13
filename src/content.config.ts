@@ -34,7 +34,7 @@ const journal = defineCollection({
         .object({
           name: z.string().min(1).max(80),
           summary: z.string().min(30).max(240),
-          status: z.enum(['active', 'released', 'experimental']),
+          status: z.enum(['released', 'engineering', 'in-development']),
           stack: z.array(z.string().min(1)).min(1).max(12),
           github: z.url().optional(),
           demo: z.url().optional(),

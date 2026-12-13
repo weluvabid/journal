@@ -193,11 +193,11 @@ test('Canvas article relates to both canonical projects and project ordering rem
 
   assert.match(article, /^relatedProjects:\n {2}- chronos\n {2}- pixelflow$/mu);
   assert.match(docuflow, /^ {2}order: 1$/mu);
-  assert.match(vehicle, /^ {2}order: 2$/mu);
+  assert.match(vehicle, /^ {2}order: 4$/mu);
   assert.match(chronos, /^title: 'Chronos'$/mu);
   assert.match(pixelflow, /^title: 'Pixelflow'$/mu);
-  assert.match(chronos, /^ {2}order: 6$/mu);
-  assert.match(pixelflow, /^ {2}order: 3$/mu);
-  assert.match(atlas, /^ {2}order: 17$/mu);
+  assert.match(chronos, /^ {2}order: 10$/mu);
+  assert.match(pixelflow, /^ {2}order: 9$/mu);
+  assert.match(atlas, /^ {2}order: 24$/mu);
   assert.match(atlas, /^ {2}demo: https:\/\/weluvabid\.github\.io\/frontend-atlas\/$/mu);
 });
