@@ -3,7 +3,7 @@ id: 100k-timers-pushing-canvas-beyond-the-dom
 title: 'Chronos'
 type: deep-dive
 category: frontend-engineering
-summary: A Canvas experiment rendering 100,000 continuously updating timers, with viewport-bound drawing instead of one DOM element per timer.
+summary: A 100,000-timer browser engine built around monotonic timestamps, a typed-array registry, deadline heap and worker-owned scheduling, with viewport-bound Canvas rendering.
 date: 2026-11-17
 project: chronos
 tags:
@@ -14,23 +14,30 @@ tags:
   - javascript
   - frontend-engineering
   - benchmarking
+  - web-workers
+  - typed-arrays
+  - scheduling
+  - min-heap
   - project
 searchTerms:
+  - Chronos
   - 100k timers
   - 100000 timers
-  - canvas rendering
-  - dom virtualisation
+  - monotonic clock
+  - deadline scheduler
+  - min heap
+  - typed array registry
+  - Canvas rendering
   - virtual scrolling
-  - requestAnimationFrame
-  - frame budget
   - browser performance
-  - large interfaces
 draft: false
 kind: project
 projectDetails:
   status: released
   stack:
     - JavaScript
+    - Web Workers
+    - Typed Arrays
     - Canvas 2D
     - Browser APIs
   github: https://github.com/weluvabid/chronos
@@ -40,10 +47,10 @@ projectDetails:
     Centralized browser timer scheduler using a min-heap, typed-array registry, monotonic time and a dedicated Web Worker.
   order: 6
   resources:
-    - label: 100,000 continuously updating timers rendered on a shared Canvas surface
-    - label: Viewport-bound drawing so work follows visible content rather than collection size
-    - label: DOM, virtual scrolling and Canvas represent different rendering trade-offs
-    - label: Reached more than 115 FPS with 100,000 continuously updating timers
+    - label: 100,000 timers coordinated without per-timer intervals
+    - label: Deadline scheduling with an indexed binary min-heap
+    - label: Worker-owned engine and transferred viewport slices
+    - label: More than 115 FPS while rendering the 100,000-timer workload
 ---
 
 Chronos is an experiment in rendering a dense, continuously updating interface without creating a DOM element for every item. It puts 100,000 timers on a page and draws the visible timers onto a Canvas surface.

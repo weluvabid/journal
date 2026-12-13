@@ -1,0 +1,118 @@
+---
+id: relay-unified-job-data-platform
+title: 'Relay: A Unified Job Data Platform Across ATS Providers'
+type: deep-dive
+category: systems-engineering
+summary: A PostgreSQL-backed job data platform that normalizes nine ATS integrations behind one adapter contract, with durable ingestion, snapshot reconciliation, search and reliable webhook delivery.
+date: 2026-12-09
+project: relay
+tags:
+  - typescript
+  - nodejs
+  - postgresql
+  - data-ingestion
+  - distributed-systems
+  - idempotency
+  - webhooks
+  - search
+  - project
+searchTerms:
+  - Relay
+  - ATS integration
+  - applicant tracking systems
+  - canonical job model
+  - durable ingestion
+  - lease fencing
+  - snapshot reconciliation
+  - PostgreSQL full text search
+  - transactional outbox
+  - webhook SSRF protection
+draft: false
+kind: project
+projectDetails:
+  status: released
+  stack:
+    - TypeScript
+    - Node.js
+    - PostgreSQL
+    - Prisma
+    - Fastify
+    - GraphQL
+    - Zod
+    - Docker
+  github: https://github.com/weluvabid/relay
+  name: Relay
+  summary: >-
+    Unified job-data platform across ATS providers, with canonical normalization,
+    durable ingestion, PostgreSQL-native search, REST, GraphQL, CLI and webhooks.
+  order: 24
+  resources:
+    - label: Source repository and architecture overview
+      url: https://github.com/weluvabid/relay
+    - label: Release v1.0.0
+      url: https://github.com/weluvabid/relay/releases/tag/v1.0.0
+    - label: Adapter compatibility and provider contracts
+      url: https://github.com/weluvabid/relay/blob/main/docs/adapter-compatibility.md
+    - label: Normalization audit methodology and results
+      url: https://github.com/weluvabid/relay/blob/main/docs/normalization-audit.md
+    - label: Search ranking and signed cursor design
+      url: https://github.com/weluvabid/relay/blob/main/docs/search.md
+---
+
+Applicant tracking systems expose the same business object through different identifiers, APIs, pagination models, authentication rules and field semantics. A downstream application that integrates with each provider directly ends up carrying those differences through every query, workflow and data consumer.
+
+Relay puts a canonical boundary between provider systems and the rest of the application. It discovers career boards, ingests published jobs, normalizes provider payloads, reconciles board snapshots and exposes searchable data through REST, GraphQL, webhooks and a CLI. The platform is a modular monolith deployed as separate API and worker processes, with PostgreSQL serving as both the durable source of truth and the coordination layer.
+
+## Put provider variability at the adapter boundary
+
+Relay includes adapters for Ashby, Greenhouse, Lever, Pinpoint, Recruitee, SmartRecruiters, Teamtailor, Workable and Workday. Each provider has its own request, authentication, pagination and source-field behaviour. The adapter contract absorbs those differences and emits a canonical `JobDraft`; ingestion and persistence do not need provider-specific branches.
+
+Normalization is field-aware rather than a loose rename operation. Employment and workplace labels map into canonical enums, country values resolve to ISO country codes, locations retain structured identity, compensation preserves its pay interval, and timestamps retain timezone meaning. Unknown source values remain explicit unknowns instead of being guessed into a more convenient category.
+
+Company, ATS source and operational board are separate identities. A company can connect to multiple ATS sources, while each board retains its own verification and synchronization lifecycle. Job identity is scoped by provider, board and external job ID. This prevents unrelated provider records from being merged just because they share a company name or a source-side identifier.
+
+The adapter inventory and readiness contract cover all nine providers. The recorded live normalization audit is deliberately narrower: it covers seven providers, because Teamtailor and Workday integration work is implemented but still marked pending provider integration in the release documentation.
+
+## Make ingestion progress durable
+
+A sync run is a cursor chain, not a long-lived in-memory loop. Each page commit writes canonical job changes, observed job identities, the page fingerprint, the next cursor, counters and publishable outbox events in one PostgreSQL transaction. The checkpoint advances with the data it describes.
+
+A SHA-256 fingerprint covers the normalized page and its next cursor. Replaying an identical page is idempotent; reusing a cursor with conflicting content or a different next cursor is rejected. This makes retry behaviour explicit and prevents a partially persisted page from advancing the run beyond the data that was actually committed.
+
+Work is bounded at several levels: global and per-provider board concurrency, page execution, detail enrichment, retries, webhook delivery and maintenance. Retry handling respects cancellation and `Retry-After`. If a worker-pool operation fails, new scheduling stops, active work is signalled to stop and drained, and the first failure is propagated rather than hidden behind a successful-looking partial result.
+
+## Fence worker ownership
+
+Durable progress is not enough if two workers can both believe they own the same run. Relay uses a monotonically increasing `leaseGeneration` as a fencing token. Reclaiming an expired run increments the generation; every page commit and terminal transition checks that generation while holding the sync-run row lock. A late response from a worker with an older generation no longer has write authority.
+
+PostgreSQL supplies the lease-time authority through `clock_timestamp()`, and `FOR UPDATE SKIP LOCKED` coordinates competing reclaimers. A partial unique index permits only one running sync per board. The design makes worker ownership a database-enforced condition rather than a best-effort application convention.
+
+## Reconcile only completed snapshots
+
+Each page records the job identities observed during the run. On successful completion, one transaction marks the run terminal, reconciles the board's active jobs against the complete observation set, updates successful-sync metadata and writes the terminal event to the outbox.
+
+That boundary matters. A failed or cancelled run may have committed useful page data, but it must not deactivate jobs based on an incomplete view of the provider. Snapshot deactivation happens only after a successful run has established the complete observed set. An empty successful response is also guarded when the board previously contained active jobs, protecting the previous snapshot from a provider response with no usable observations.
+
+## Keep search beside the canonical data
+
+Relay uses PostgreSQL for relevance-ranked search rather than introducing a separate search service and synchronization pipeline. A weighted generated `tsvector` covers title, description, department and team; GIN supports full-text search, while `pg_trgm` supports partial matching on titles and company names. Structured filters apply before pagination, and deterministic tie-breakers stabilize ordering.
+
+Search continuation uses signed HMAC-SHA256 keyset cursors bound to the normalized query, filters and page size. REST, GraphQL and CLI call shared application services, so the search semantics do not drift across three independently implemented interfaces. Runtime Zod schemas drive the REST/OpenAPI contract, while GraphQL SDL and generated resolver types keep the GraphQL boundary explicit.
+
+## Deliver events without coupling them to request handling
+
+Job and sync state changes write versioned event envelopes through a transactional outbox in the same transaction as the state transition. A worker leases dispatch and webhook delivery work, applies bounded retries and retains stable delivery IDs so receivers have an idempotency key under at-least-once delivery semantics.
+
+Webhook destination validation is treated as a security boundary. Destinations must use HTTPS; DNS answers are checked against a public-address policy, and the connection uses the validated resolved address while preserving the original hostname for TLS and HTTP host semantics. Subscription secrets are encrypted at rest using versioned AES-256-GCM envelopes with externally managed keys. Signing, delivery retries and destination validation are part of the delivery system rather than assumptions delegated to each caller.
+
+## Verify behaviour at the boundaries
+
+The test strategy follows the failure boundaries in the architecture: adapter contract tests, application tests, PostgreSQL integration tests for transactions and recovery, multi-process concurrency tests, and a workload that checks exact event and delivery counts under the configured concurrency ceiling. The live normalization audit compared 1,780 jobs across seven providers and 19,070 field values, with zero normalization mismatches. Its report separately records missing source data and provider-redacted fields rather than counting those as normalization errors.
+
+The release pipeline runs the repository quality gates, builds API and worker images for Linux AMD64 and ARM64, emits an SBOM and BuildKit provenance, and attaches signed build-provenance attestations with image digests. The v1.0.0 release makes the architecture and its verification part of a published, reproducible deliverable.
+
+## The central design choice
+
+Relay is built around one rule: upstream variability should stop at a well-defined boundary, and durable state transitions should remain correct under retries, worker replacement and partial failure. Canonical contracts make provider data reusable; transactional page commits and snapshot completion protect data integrity; fenced leases protect ownership; PostgreSQL keeps search and coordination close to the source of truth; and the outbox separates committed business state from external delivery.
+
+That combination is what turns a collection of ATS API integrations into a job-data platform.
