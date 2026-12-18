@@ -8,10 +8,10 @@ test('About page describes the engineering approach and links to real work and c
   const about = await read('src/pages/about.astro');
   const normalized = about.replace(/\s+/g, ' ');
 
-  assert.match(normalized, /I'm Abid, a software engineer/);
-  assert.match(normalized, /storage engines/);
-  assert.match(normalized, /predictable, testable and easy to follow/);
-  assert.match(normalized, /measure a\s+performance improvement/);
+  assert.match(normalized, /I am a product-minded software engineer/);
+  assert.match(normalized, /I typically follow TDD/);
+  assert.match(normalized, /testable and easily understood/);
+  assert.match(normalized, /measure them, and keep the one that actually performs/);
   assert.match(normalized, /href=\{withBase\('\/projects\/'\)\}/);
   assert.match(normalized, /href=\{withBase\('\/journal\/'\)\}/);
   assert.match(normalized, /https:\/\/github\.com\/weluvabid/);
