@@ -116,8 +116,8 @@ importers:
         specifier: ^5.0.0
         version: 5.57.3(@typescript-eslint/types@8.46.0)
       svelte-infinite:
-        specifier: 0.6.0
-        version: 0.6.0(svelte@5.57.3(@typescript-eslint/types@8.46.0))
+        specifier: 1.0.1
+        version: 1.0.1(svelte@5.57.3(@typescript-eslint/types@8.46.0))
     devDependencies:
       '@astrojs/check':
         specifier: 0.9.12
@@ -2674,10 +2674,10 @@ packages:
       svelte:
         optional: true
 
-  svelte-infinite@0.6.0:
-    resolution: {integrity: sha512-k+4ikWF3ZXaoLD9rP9abdO2j1iFot2COY6BJWd+FoG7k/Dixhi/jDB2KRl2ey6nPtVJHrs8xxrNI7vqr0wfgmQ==}
+  svelte-infinite@1.0.1:
+    resolution: {integrity: sha512-woy6WBwZmgFqeeTWhE++Z9Hu/HtdvcI9ipeDRzwXzZCRkAAKaC0X75/yshTwK1bgYqeGhnWmbWE/FntbKtVPSA==}
     peerDependencies:
-      svelte: ^5.0.0
+      svelte: ^5.29.0
 
   svelte-sonner@1.2.3:
     resolution: {integrity: sha512-SjQaDI/k6L/ordD2w84XOkGv3kaZwyGRsJzR+lHW097/aJCaydvp63VblMTFsrakm58BxRjUSySK/BWH9jdY1Q==}
@@ -5776,7 +5776,7 @@ snapshots:
     optionalDependencies:
       svelte: 5.57.3(@typescript-eslint/types@8.46.0)
 
-  svelte-infinite@0.6.0(svelte@5.57.3(@typescript-eslint/types@8.46.0)):
+  svelte-infinite@1.0.1(svelte@5.57.3(@typescript-eslint/types@8.46.0)):
     dependencies:
       svelte: 5.57.3(@typescript-eslint/types@8.46.0)
 
